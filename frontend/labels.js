@@ -47,6 +47,16 @@ const LABELS = {
   DRAFT: '작성 중',
   CONFIRMED: '확정됨',
   PUBLISHED: '공유·판매 중',
+  // 마켓 상품·수익 장부
+  EMOTICON_SET: '이모티콘 세트',
+  PROMPT_TEMPLATE: '프롬프트 템플릿',
+  RECIPE_BUNDLE: '프롬프트 템플릿',
+  SALE: '판매 수익',
+  DONATION: '후원 수익',
+  FEE: '수수료',
+  SETTLEMENT: '정산 출금',
+  HIDDEN: '숨김',
+  SOLD_OUT: '판매 종료',
 };
 
 // 토스페이먼츠 카드사 코드
