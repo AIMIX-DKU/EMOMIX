@@ -47,6 +47,8 @@ const LABELS = {
   DRAFT: '작성 중',
   CONFIRMED: '확정됨',
   PUBLISHED: '공유·판매 중',
+  PERSONAL: '개인 이용',
+  COMMUNITY: '커뮤니티 이용',
   // 마켓 상품·수익 장부
   EMOTICON_SET: '이모티콘 세트',
   PROMPT_TEMPLATE: '프롬프트 템플릿',

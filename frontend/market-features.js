@@ -143,7 +143,7 @@ export function createMarket(ui, payments) {
           '</p><p class="balance">' +
           money(p.price) +
           '</p><p>이용 범위 ' +
-          h(p.licenseType) +
+          h(label(p.licenseType)) +
           ' · ' +
           h(p.licenseNote) +
           '</p>' +
