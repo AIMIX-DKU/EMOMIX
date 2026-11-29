@@ -4,6 +4,8 @@ import {
   h,
   id,
   heading,
+  picture,
+  pageHead,
   panel,
   field,
   empty,
@@ -503,7 +505,10 @@ export function createAccount(ui, payments) {
         (t) => t.type === 'CREATOR',
       );
       return (
-        heading('창작자 등록') +
+        pageHead('창작자 등록', '내가 만든 이모티콘과 프롬프트를 마켓에서 팔 수 있어요.') +
+        panel(
+          '<h2>이렇게 진행돼요</h2><ol class="steps"><li><b>등록</b> 창작자 약관에 동의하고 정산 계좌를 입력해요.</li><li><b>상품 올리기</b> 내 이모티콘 세트나 프롬프트 템플릿에 가격을 정해 마켓에 올려요.</li><li><b>수익·정산</b> 팔릴 때마다 수익이 쌓이고, 원할 때 정산을 신청해요.</li></ol>',
+        ) +
         panel(
           terms
             .map((t) =>
@@ -519,137 +524,137 @@ export function createAccount(ui, payments) {
         )
       );
     }
-    const menu =
-      '<div class="row space">' +
-      ['products', 'sales', 'ledger', 'settlements', 'account', 'donations']
-        .map((key, i) =>
-          ui.link(
-            [
-              '판매 상품',
-              '판매 내역',
-              '판매 장부',
-              '정산',
-              '정산 계좌',
-              '받은 후원',
-            ][i],
-            'creator',
-            { tab: key },
-          ),
-        )
-        .join('') +
+    const TABS = [
+      ['products', '판매 상품', '마켓에 올려 둔 내 상품이에요.'],
+      ['sales', '판매 내역', '누가 어떤 상품을 얼마에 샀는지 보여 줘요.'],
+      ['ledger', '수익 장부', '판매 수익, 수수료, 정산이 쌓이는 기록이에요.'],
+      ['settlements', '정산', '쌓인 수익을 계좌로 받을 수 있게 신청해요.'],
+      ['donations', '받은 후원', '팬들이 보내 준 후원이에요.'],
+      ['account', '정산 계좌', '수익을 받을 계좌 정보예요.'],
+    ];
+    const tab = TABS.some(([key]) => key === params.tab) ? params.tab : 'products';
+    const [balance, productCount, saleCount] = await Promise.all([
+      api('/seller/balance'),
+      api('/seller/products?size=1').catch(() => ({ totalElements: 0 })),
+      api('/seller/sales?size=1').catch(() => ({ totalElements: 0 })),
+    ]);
+    const stat = (name, value, note = '') =>
+      '<div class="stat"><span>' +
+      h(name) +
+      '</span><b>' +
+      h(value) +
+      '</b>' +
+      (note ? '<small>' + h(note) + '</small>' : '') +
       '</div>';
-    const tab = params.tab || 'products';
+    const head =
+      pageHead(
+        '창작자 센터',
+        me.nickname + ' 님의 판매 현황이에요.',
+        ui.action('+ 상품 올리기', () => ui.go('product-edit'), true),
+      ) +
+      '<div class="stat-grid">' +
+      stat('정산 가능 금액', money(balance.availableAmount), '지금 신청할 수 있는 수익') +
+      stat('정산 대기 중', money(balance.pendingAmount), '신청했고 아직 지급 전') +
+      stat('누적 수익', money(balance.totalEarned), '수수료 ' + Math.round(balance.feeRate * 1000) / 10 + '% 반영') +
+      stat('판매 현황', productCount.totalElements + '개 · ' + saleCount.totalElements + '건', '올린 상품 · 판매 건수') +
+      '</div>' +
+      ui.segments(
+        TABS.map(([key, name]) => [key, name]),
+        tab,
+        (key) => ui.go('creator', { tab: key }),
+      ) +
+      '<p class="muted tab-help">' +
+      h(TABS.find(([key]) => key === tab)[2]) +
+      '</p>';
+    const rows = (items, render) => panel(items.map(render).join(''));
+    const emptyWith = (text, action = '') =>
+      '<div class="empty"><p>' + h(text) + '</p>' + action + '</div>';
+    const page = (path, render, emptyHtml) =>
+      ui.paginate(path, (items) => rows(items, render), { ...params, route: 'creator', tab }, { empty: emptyHtml });
+    const TYPE = { EMOTICON_SET: '이모티콘 세트', PROMPT_TEMPLATE: '프롬프트 템플릿', RECIPE_BUNDLE: '프롬프트 템플릿' };
+
     if (tab === 'account') {
       const data = await api('/creators/me');
       return (
-        heading('창작자 센터') +
-        menu +
+        head +
         panel(
-          '<p>' +
-            h(data.payoutAccount.bankName) +
-            ' · ' +
-            h(data.payoutAccount.accountNumberMasked) +
-            '</p>' +
+          '<p><b>' + h(data.payoutAccount.bankName) + '</b> · ' + h(data.payoutAccount.accountNumberMasked) + '</p>' +
+            '<p class="muted">계좌를 바꾸려면 아래에 새 정보를 입력해 주세요.</p>' +
             creatorForm(true),
         )
       );
     }
     if (tab === 'products')
       return (
-        heading('판매 상품') +
-        menu +
-        ui.link('상품 등록', 'product-edit') +
-        (await ui.paginate(
+        head +
+        (await page(
           '/seller/products',
-          (items) =>
-            panel(
-              items
-                .map(
-                  (p) =>
-                    '<div class="list-row"><div>' +
-                    h(p.title) +
-                    ' · ' +
-                    money(p.price) +
-                    ' · ' +
-                    h(label(p.status)) +
-                    '</div>' +
-                    ui.link('관리', 'product-edit', { id: p.id }) +
-                    '</div>',
-                )
-                .join(''),
-            ),
-          { ...params, route: 'creator' },
+          (p) =>
+            '<div class="list-row"><div class="row">' +
+            '<span class="mini-thumb">' + picture(p.thumbnailUrl, p.title) + '</span>' +
+            '<div><strong>' + h(p.title) + '</strong><p class="muted">' +
+            h(TYPE[p.type] || p.type) + ' · ' + money(p.price) + ' · 판매 ' + h(p.salesCount) + '건 · 후기 ' + h(p.reviewCount) +
+            '</p></div></div><div class="row"><span class="badge' + (p.status === 'ON_SALE' ? ' ok' : '') + '">' +
+            h(label(p.status)) + '</span>' + ui.link('관리', 'product-edit', { id: p.id }) + '</div></div>',
+          emptyWith('아직 올린 상품이 없어요. 내 세트를 마켓에 올려 보세요.', ui.action('+ 상품 올리기', () => ui.go('product-edit'), true)),
         ))
       );
-    if (tab === 'settlements') {
-      const balance = await api('/seller/balance');
+    if (tab === 'sales')
       return (
-        heading('정산') +
-        menu +
-        panel(
-          '<p>정산 가능 ' +
-            money(balance.availableAmount) +
-            '</p>' +
-            ui.form(
-              field('amount', '신청 금액', 'number', '', { min: 1 }),
-              async (data, form) => {
-                await api('/seller/settlements', {
-                  method: 'POST',
-                  body: data,
-                  idempotencyKey: ui.key(form),
-                });
-                ui.go('creator', { tab });
-              },
-              '정산 요청',
-            ),
-        ) +
-        (await ui.paginate(
-          '/seller/settlements',
-          (items) =>
-            panel(
-              items
-                .map(
-                  (r) =>
-                    '<div class="list-row">' +
-                    money(r.amount) +
-                    ' · ' +
-                    h(label(r.status)) +
-                    ' · ' +
-                    date(r.createdAt) +
-                    '</div>',
-                )
-                .join(''),
-            ),
-          { ...params, route: 'creator' },
+        head +
+        (await page(
+          '/seller/sales',
+          (r) =>
+            '<div class="list-row"><div><strong>' + h(r.productTitle) + '</strong><p class="muted">' +
+            h(r.buyerNickname || '구매자') + ' · ' + date(r.createdAt) + ' · ' + h(label(r.status)) +
+            '</p></div><div class="amount"><b>+' + money(r.net) + '</b><small>결제 ' + money(r.amount) + ' · 수수료 ' + money(r.fee) + '</small></div></div>',
+          emptyWith('아직 판매 내역이 없어요. 상품이 팔리면 여기에 나타나요.'),
         ))
       );
-    }
-    const path = tab === 'donations' ? '/donations/received' : '/seller/' + tab;
+    if (tab === 'ledger')
+      return (
+        head +
+        (await page(
+          '/seller/ledger',
+          (r) =>
+            '<div class="list-row"><div><strong>' + h(label(r.type)) + '</strong><p class="muted">' + date(r.createdAt) +
+            '</p></div><div class="amount"><b>' + (r.amount > 0 ? '+' : '') + money(r.amount) + '</b><small>잔액 ' + money(r.balanceAfter) + '</small></div></div>',
+          emptyWith('아직 수익 기록이 없어요.'),
+        ))
+      );
+    if (tab === 'donations')
+      return (
+        head +
+        (await page(
+          '/donations/received',
+          (r) =>
+            '<div class="list-row"><div><strong>' + h(r.isAnonymous ? '익명' : r.from?.nickname || '익명') + '</strong><p>' +
+            h(r.message || '') + '</p><p class="muted">' + date(r.createdAt) + '</p></div><div class="amount"><b>+' + money(r.amount) + '</b></div></div>',
+          emptyWith('아직 받은 후원이 없어요.'),
+        ))
+      );
+    // 정산
     return (
-      heading('창작자 센터') +
-      menu +
-      (await ui.paginate(
-        path,
-        (items) =>
-          panel(
-            items
-              .map(
-                (r) =>
-                  '<div class="list-row"><div>' +
-                  h(r.productTitle || r.type || r.from?.nickname || '익명') +
-                  '<p class="muted">' +
-                  date(r.createdAt) +
-                  ' ' +
-                  h(label(r.status)) +
-                  '</p></div><span>' +
-                  money(r.amount) +
-                  ' ' +
-                  (r.net !== undefined ? '순수익 ' + money(r.net) : '') +
-                  '</span></div>',
-              )
-              .join(''),
+      head +
+      panel(
+        '<p>지금 신청할 수 있는 금액 <b>' + money(balance.availableAmount) + '</b> · 최소 신청 금액 ' + money(balance.minSettlementAmount) + '</p>' +
+          ui.form(
+            field('amount', '신청 금액(원)', 'number', balance.availableAmount >= balance.minSettlementAmount ? balance.availableAmount : '', { min: 1 }),
+            async (data, form) => {
+              await api('/seller/settlements', { method: 'POST', body: data, idempotencyKey: ui.key(form) });
+              ui.notify('정산을 신청했어요. 관리자가 확인하면 처리돼요.');
+              ui.go('creator', { tab });
+            },
+            '정산 신청',
           ),
-        { ...params, route: 'creator' },
+      ) +
+      '<h2 class="top">정산 신청 내역</h2>' +
+      (await page(
+        '/seller/settlements',
+        (r) =>
+          '<div class="list-row"><div><strong>' + money(r.amount) + '</strong><p class="muted">신청 ' + date(r.requestedAt) +
+          (r.processedAt ? ' · 처리 ' + date(r.processedAt) : '') + '</p></div><span class="badge' + (r.status === 'PAID' ? ' ok' : '') + '">' + h(label(r.status)) + '</span></div>',
+        emptyWith('아직 정산을 신청한 적이 없어요.'),
       ))
     );
   }

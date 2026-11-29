@@ -58,7 +58,6 @@ export function createMarket(ui, payments) {
           ['', '전체'],
           ['EMOTICON_SET', '이모티콘 세트'],
           ['PROMPT_TEMPLATE', '프롬프트 템플릿'],
-          ['RECIPE_BUNDLE', '제작 레시피'],
         ],
         params.type,
         (type) => ui.go('market', { ...params, type, page: 0 }),
@@ -290,7 +289,6 @@ export function createMarket(ui, payments) {
         ? field('type', '상품 종류', [
             ['EMOTICON_SET', '이모티콘 세트'],
             ['PROMPT_TEMPLATE', '프롬프트 템플릿'],
-            ['RECIPE_BUNDLE', '제작 레시피'],
           ]) +
           field(
             'sourceSetId',
